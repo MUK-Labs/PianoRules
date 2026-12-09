@@ -368,9 +368,9 @@ section MIDI and audio files:
   #   resonance.wav
   # Then uncomment "assets from" at the top and BOTH rules below.
   #
-  # For browser-local assets instead, open the app WITHOUT ?ruleset=...,
-  # paste this script, leave "assets from" commented out, drop the two files
-  # into the asset area, and then uncomment the two rules below.
+  # For browser-local assets instead, drop the two files into the asset area,
+  # then uncomment the two rules below and apply the changes.
+  # Matching local filenames take priority, including in shared rulesets.
 
   # when note F4:
   #   play midi "gesture.mid"

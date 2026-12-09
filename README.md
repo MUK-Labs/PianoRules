@@ -115,6 +115,8 @@ resolves to the corresponding `assets/` folder beside the ruleset. Referenced re
 
 Drop `.mid`, `.wav`, `.mp3`, `.m4a`, `.ogg`, etc. onto the bottom bar. They are stored in IndexedDB on that browser/device and can be referenced by filename.
 
+A local file takes priority over a remote asset with the same exact reference name, including in shared Library rulesets. For example, after dropping `Chopin.mid`, use `play midi "Chopin.mid"`. The file stays in your browser; it is not uploaded to GitHub. If rules stopped because that asset was missing, click **Retry assets & run** after dropping it.
+
 ## Deploy on GitHub Pages
 
 1. Put the project files at the repository root.
@@ -178,7 +180,7 @@ external clock synchronization/Active Sensing connection supervision.
 Regression tests (Node.js 18+; no dependencies):
 
 ```sh
-node --test tests/midi-monitor.test.mjs
+node --test tests/*.test.mjs
 ```
 
 ## Browser notes

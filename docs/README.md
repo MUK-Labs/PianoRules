@@ -492,6 +492,11 @@ when note G4:
 ```
 
 Files can be dropped onto PianoRules and stored locally in the browser.
+Reference them by their exact filename, including capitalization, such as
+`play midi "Chopin.mid"`. A matching local file takes priority over remote
+asset folders and individual asset declarations, including in shared Library
+rulesets. Dropping a file does not upload it to GitHub. If rules stopped because
+an asset was missing, click **Retry assets & run** after dropping the file.
 
 A ruleset can also declare a shared remote asset folder:
 

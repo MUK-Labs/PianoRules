@@ -327,6 +327,12 @@ when note G4:
   play sound &quot;resonance.wav&quot;</code></pre>
 <p>Files can be dropped onto PianoRules and stored locally in the
 browser.</p>
+<p>Reference them by their exact filename, including capitalization, such as
+<code>play midi &quot;Chopin.mid&quot;</code>. A matching local file takes priority over
+remote asset folders and individual asset declarations, including in shared
+Library rulesets. Dropping a file does not upload it to GitHub. If rules stopped
+because an asset was missing, click <strong>Retry assets &amp; run</strong> after
+dropping the file.</p>
 <p>A ruleset can also declare a shared remote asset folder:</p>
 <pre class="text"><code>assets from &quot;./assets/&quot;</code></pre>
 <p>If a shared ruleset is located at:</p>

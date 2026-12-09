@@ -160,8 +160,41 @@ function panic(stopEngine=true){if(stopEngine)state.engineGeneration++;clearTime
 async function openDb(){return await new Promise((res,rej)=>{const r=indexedDB.open('pianorules-assets',1);r.onupgradeneeded=()=>r.result.createObjectStore('assets',{keyPath:'name'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}async function storeAsset(file){const db=await openDb(),data=await file.arrayBuffer();await new Promise((res,rej)=>{const tx=db.transaction('assets','readwrite');tx.objectStore('assets').put({name:file.name,type:file.type||guessType(file.name),data,updated:Date.now()});tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});state.assets.set(file.name,{name:file.name,type:file.type||guessType(file.name),data});log(outputLog,`asset stored: ${file.name}`);}async function loadAssets(){try{const db=await openDb(),rows=await new Promise((res,rej)=>{const r=db.transaction('assets').objectStore('assets').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});rows.forEach(x=>state.assets.set(x.name,x));if(rows.length)$('#assetDrop').textContent=`${rows.length} saved local asset${rows.length===1?'':'s'} · drop more here`;}catch{}}
 function guessType(n){if(/\.mid(i)?(?:$|[?#])/i.test(n))return'audio/midi';if(/\.wav(?:$|[?#])/i.test(n))return'audio/wav';if(/\.mp3(?:$|[?#])/i.test(n))return'audio/mpeg';if(/\.m4a(?:$|[?#])/i.test(n))return'audio/mp4';if(/\.ogg(?:$|[?#])/i.test(n))return'audio/ogg';return'application/octet-stream';}function isAbsoluteUrl(value){try{const u=new URL(value,location.href);return /^https?:$/i.test(u.protocol)&&/^[a-z][a-z0-9+.-]*:/i.test(String(value));}catch{return false;}}function resolveRemoteAssetUrl(source,parsed,rulesBaseUrl=''){return resolveRulesetAssetUrl(source,parsed,rulesBaseUrl,location.href);}function collectReferencedAssets(parsed){const refs=new Set(),scan=actions=>{for(const action of actions)if(action.kind==='sound'||action.kind==='midi')refs.add(action.source);};for(const section of parsed.sections.values()){for(const rule of section.rules)scan(rule.actions);for(const seq of section.sequences.values())scan(seq.actions);}return[...refs];}
 async function fetchAsset(url,name){const resp=await fetch(url,{cache:'no-cache'});if(!resp.ok)throw new Error(`${resp.status} ${resp.statusText}`);return{name,type:resp.headers.get('content-type')||guessType(name||url),data:await resp.arrayBuffer(),url};}
-async function preloadReferencedAssets(parsed,rulesBaseUrl=''){state.remoteAssets.clear();const refs=collectReferencedAssets(parsed),errors=[];let loaded=0;for(const source of refs){const url=resolveRemoteAssetUrl(source,parsed,rulesBaseUrl);if(url){try{const asset=await fetchAsset(url,source);state.remoteAssets.set(source,asset);loaded++;log(outputLog,`asset ready: ${source}`);}catch(e){errors.push(`Could not preload “${source}” from ${url}: ${e.message}. Check that the file exists in the deployed GitHub Pages version and that capitalization matches exactly.`);}continue;}if(state.assets.has(source)){loaded++;continue;}errors.push(`Asset “${source}” is referenced but is neither stored locally nor resolvable from an assets declaration.`);}if(refs.length)$('#assetDrop').textContent=`${loaded}/${refs.length} referenced assets ready · drop local files here`;return errors;}
-async function getAsset(source){if(state.remoteAssets.has(source))return state.remoteAssets.get(source);if(state.assets.has(source))return state.assets.get(source);if(isAbsoluteUrl(source))return await fetchAsset(source,source);throw new Error(`Asset “${source}” was not preloaded`);}async function playSound(source,generation=state.engineGeneration){try{const a=await getAsset(source);if(!state.running||state.engineGeneration!==generation)return;const blob=new Blob([a.data],{type:a.type}),url=URL.createObjectURL(blob),audio=new Audio(url);state.activeAudio.add(audio);const done=()=>{state.activeAudio.delete(audio);URL.revokeObjectURL(url);};audio.addEventListener('ended',done,{once:true});audio.addEventListener('error',done,{once:true});await audio.play();log(outputLog,`sound ${source}`);}catch(e){log(outputLog,`sound error: ${e.message}`);}}
+async function preloadReferencedAssets(parsed,rulesBaseUrl=''){
+  state.remoteAssets.clear();
+  const refs=collectReferencedAssets(parsed),errors=[];
+  let loaded=0;
+  for(const source of refs){
+    // Dropped files override remote assets with the same exact reference name.
+    if(state.assets.has(source)){
+      loaded++;
+      log(outputLog,`local asset ready: ${source}`);
+      continue;
+    }
+    const url=resolveRemoteAssetUrl(source,parsed,rulesBaseUrl);
+    if(url){
+      try{
+        const asset=await fetchAsset(url,source);
+        state.remoteAssets.set(source,asset);
+        loaded++;
+        log(outputLog,`asset ready: ${source}`);
+      }catch(e){
+        errors.push(`Could not preload “${source}” from ${url}: ${e.message}. Check that the file exists in the deployed GitHub Pages version and that capitalization matches exactly.`);
+      }
+      continue;
+    }
+    errors.push(`Asset “${source}” is referenced but is neither stored locally nor resolvable from an assets declaration.`);
+  }
+  if(refs.length)$('#assetDrop').textContent=`${loaded}/${refs.length} referenced assets ready · drop local files here`;
+  return errors;
+}
+async function getAsset(source){
+  if(state.assets.has(source))return state.assets.get(source);
+  if(state.remoteAssets.has(source))return state.remoteAssets.get(source);
+  if(isAbsoluteUrl(source))return await fetchAsset(source,source);
+  throw new Error(`Asset “${source}” was not preloaded`);
+}
+async function playSound(source,generation=state.engineGeneration){try{const a=await getAsset(source);if(!state.running||state.engineGeneration!==generation)return;const blob=new Blob([a.data],{type:a.type}),url=URL.createObjectURL(blob),audio=new Audio(url);state.activeAudio.add(audio);const done=()=>{state.activeAudio.delete(audio);URL.revokeObjectURL(url);};audio.addEventListener('ended',done,{once:true});audio.addEventListener('error',done,{once:true});await audio.play();log(outputLog,`sound ${source}`);}catch(e){log(outputLog,`sound error: ${e.message}`);}}
 async function playMidiAsset(source,generation=state.engineGeneration){try{const a=await getAsset(source);if(!state.running||state.engineGeneration!==generation)return;const mf=parseMidiFile(a.data);for(const e of mf.events)schedule(()=>{const ch=e.channel||state.outputChannel,status=(e.status==='on'?0x90:0x80)+((ch-1)&15);markLikelyEcho(e.note,ch,e.status==='on'?'on':'off');sendBytes([status,e.note,e.status==='on'?e.velocity:0]);$('#outputHero').textContent=midiToNoteName(e.note);$('#outputVelocity').textContent=`${e.status==='on'?`velocity ${e.velocity}`:'off'} · ch ${ch}`;log(outputLog,`${midiToNoteName(e.note)} ${e.status==='on'?`vel ${e.velocity}`:'off'}  [${source}]`);},e.time,generation);log(outputLog,`MIDI ${source} · ${mf.events.length} events`);}catch(e){log(outputLog,`MIDI error: ${e.message}`);}}
 
 function clearRulesetContext(){state.rulesetRef='';state.rulesetLabel='';state.rulesetUrl='';state.rulesetBaseUrl='';state.rulesetAssetBaseUrl='';const badge=$('#rulesetBadge');if(badge){badge.hidden=true;badge.textContent='';badge.removeAttribute('title');}document.title='PianoRules — browser MIDI rule engine';}
