@@ -54,9 +54,10 @@ export function midiToNoteName(n) {
 }
 
 export function parseTime(s) {
-  const m = String(s).trim().match(/^([\d.]+)\s*(ms|s)$/i);
-  if (!m) throw new Error(`Invalid time “${s}”; use e.g. 250ms or 2.5s`);
-  return Number(m[1]) * (m[2].toLowerCase() === 's' ? 1000 : 1);
+  const m = String(s).trim().match(/^(\d+\.?\d*|\.\d+)\s*(ms|s)$/i);
+  const ms = m && Number(m[1]) * (m[2].toLowerCase() === 's' ? 1000 : 1);
+  if (!Number.isFinite(ms)) throw new Error(`Invalid time “${s}”; use e.g. 250ms or 2.5s`);
+  return ms;
 }
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -146,6 +147,8 @@ function parseTrigger(header, lineNo) {
     return {kind:'chordPlayed',minNotes:counts.min,maxNotes:counts.max,within:m[2]?parseTime(m[2]):180,velocity:parseVelocitySpec(m[3]),line:lineNo};
   }
 
+  m = header.match(/^when\s+phrase\s+ends\s+on\s+(\S+)$/i);
+  if (m) return {kind:'phraseEnd',endNote:noteNameToMidi(m[1]),line:lineNo};
   m = header.match(/^when\s+phrase\s+ends(?:\s+after\s+(\S+))?$/i);
   if (m) return {kind:'phraseEnd',silence:m[1]?parseTime(m[1]):900,line:lineNo};
 
@@ -254,13 +257,23 @@ function parseAction(text, lineNo) {
   if(m)return{kind:'rememberLast',count:Math.max(1,Number(m[1])),name:stripQuotes(m[2]),line:lineNo};
   m=trimmed.match(/^remember\s+phrase\s+as\s+((?:"[^"]+")|(?:'[^']+')|(?:[A-Za-z_][\w-]*))$/i);
   if(m)return{kind:'rememberPhrase',name:stripQuotes(m[1]),line:lineNo};
+  m=trimmed.match(/^overdub\s+phrase(?:\s+up\s+to\s+(\d+)\s+layers?)?(?:\s+(from\s+start))?(?:\s+velocity\s+\*(\d*\.?\d+))?$/i);
+  if(m){
+    const limit=Number(m[1]??5), velocityFactor=Number(m[3]??1);
+    if(!Number.isSafeInteger(limit)||limit<1)throw new Error(`Line ${lineNo}: use a positive number of layers`);
+    if(!Number.isFinite(velocityFactor)||velocityFactor<=0)throw new Error(`Line ${lineNo}: use a positive velocity multiplier`);
+    return {kind:'overdub',limit,fromStart:!!m[2],velocityFactor,line:lineNo};
+  }
+  if(/^overdub\b/i.test(trimmed))throw new Error(`Line ${lineNo}: try “overdub phrase up to 5 layers”`);
   m=trimmed.match(/^clear\s+((?:"[^"]+")|(?:'[^']+')|(?:[A-Za-z_][\w-]*))$/i);
   if(m)return{kind:'clearMemory',name:stripQuotes(m[1]),line:lineNo};
 
   m = trimmed.match(/^play\s+sequence\s+(.+)$/i);
   if (m) return { kind:'sequence', name:stripQuotes(m[1].trim()), line:lineNo };
-  m = trimmed.match(/^play\s+(midi|sound)\s+((?:"[^"]+")|(?:'[^']+')|\S+)$/i);
-  if (m) return { kind:m[1].toLowerCase(), source:stripQuotes(m[2]), line:lineNo };
+  m = trimmed.match(/^play\s+midi\s+("[^"]+"|'[^']+'|\S+)(?:\s+after\s+(\S+))?$/i);
+  if (m) return {kind:'midi',source:stripQuotes(m[1]),after:m[2]?parseTime(m[2]):0,line:lineNo};
+  m = trimmed.match(/^play\s+sound\s+("[^"]+"|'[^']+'|\S+)$/i);
+  if (m) return {kind:'sound',source:stripQuotes(m[1]),line:lineNo};
 
   const memoryNote=parseMemoryNoteAction(trimmed,lineNo);if(memoryNote)return memoryNote;
   const memoryPlayback=parseMemoryPlayback(trimmed,lineNo);if(memoryPlayback)return memoryPlayback;
@@ -352,7 +365,7 @@ export function parseScript(source) {
     for(const seq of section.sequences.values()) if(!seq.actions.length) errors.push(`Line ${seq.line}: sequence “${seq.name}” has no actions`);
     for(const rule of section.rules){
       if(rule.trigger.kind==='whileSequence' && !section.sequences.has(sectionKey(rule.trigger.name))) errors.push(`Line ${rule.line}: sequence “${rule.trigger.name}” does not exist in section “${section.name}”`);
-      for(const action of rule.actions) validateAction(action,section,sections,errors);
+      for(const action of rule.actions) validateAction(action,section,sections,errors,rule.trigger);
     }
     for(const seq of section.sequences.values()) for(const action of seq.actions) validateAction(action,section,sections,errors);
   }
@@ -361,7 +374,8 @@ export function parseScript(source) {
   return {sections,sectionOrder,hasExplicitSections:explicitSections,errors,assetBaseUrl,assetUrls,rules:first.rules,sequences:new Map([...first.sequences.values()].map(s=>[s.name,s.actions]))};
 }
 
-function validateAction(action,section,sections,errors){
+function validateAction(action,section,sections,errors,trigger){
+  if(action.kind==='overdub' && trigger?.kind!=='phraseEnd') errors.push(`Line ${action.line}: overdub phrase belongs directly under “when phrase ends”`);
   if(action.kind==='sequence' && !section.sequences.has(sectionKey(action.name))) errors.push(`Line ${action.line}: sequence “${action.name}” does not exist in section “${section.name}”`);
   if(action.kind==='section' && !sections.has(sectionKey(action.name))) errors.push(`Line ${action.line}: section “${action.name}” does not exist`);
 }

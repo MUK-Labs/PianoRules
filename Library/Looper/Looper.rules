@@ -1,0 +1,25 @@
+# Five-layer looper
+# Play your first note on beat one. Tap C1 on the next beat one.
+# Keep playing over the loop and tap C1 to save each additional take.
+# After five layers you can solo freely. Tap C#1 to start over.
+
+section Loop pedal:
+  when phrase ends on C1:
+    overdub phrase up to 5 layers velocity *0.65
+
+  when note C#1:
+    go to section Loop pedal
+
+# Click this section to align every new take's first note with beat one.
+section Start together:
+  when phrase ends on C1:
+    overdub phrase up to 5 layers from start velocity *0.65
+
+  when note C#1:
+    go to section Start together
+
+# Click here for hands-free capture. Release the keys and leave 600ms
+# without a new attack after each phrase. Restart rules to clear the loop.
+section Hands free:
+  when phrase ends after 600ms:
+    overdub phrase up to 5 layers from start velocity *0.65

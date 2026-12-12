@@ -88,7 +88,16 @@ when phrase ends after 900ms:
 
 A phrase ends when no new note has arrived for the specified amount of time. The notes since the previous phrase ending are provided to the rule as one captured phrase.
 
-This is intentionally simple: phrase segmentation is based on silence, so the performer can shape the segmentation through timing.
+To choose the ending yourself, use a closing key.
+
+```text
+when phrase ends on C1:
+  remember phrase as melody
+```
+
+Each tap of C1 closes the phrase without recording C1 in it. Empty takes are ignored. Other rules can still respond to that key. Choose any note name or MIDI number.
+
+To keep earlier takes playing as you add new ones, try the [five-layer loop machine](#five-layer-loop-machine).
 
 ---
 
@@ -457,6 +466,52 @@ The loop continues until the rules are restarted, Panic is pressed, or the secti
 
 If `every ...` is omitted, PianoRules begins the next repetition after the remembered material has finished.
 
+## Overdub phrases
+
+### Five-layer loop machine
+
+Paste this section into an empty editor and press **Apply changes** or **⌘/Ctrl+Enter**. In the [Looper ruleset](../Library/Looper/Looper.rules), choose **Start together** for the same behaviour.
+
+```text
+section Loop Machine:
+  when phrase ends on C1:
+    overdub phrase up to 5 layers from start velocity *0.65
+
+  when note C#1:
+    go to section Loop Machine
+```
+
+1. **Set the length.** Play the first phrase. Tap **C1** exactly where its first note should repeat. Playback starts immediately. Any rest before C1 is part of the loop. C1 itself stays out of the recording.
+2. **Add a layer.** Play over the loop and tap **C1** again. With `from start`, the first note of the new take falls on the next downbeat of the loop. The rest of the take keeps its own rhythm.
+3. **Build up to five layers.** The memory display shows the loop length and layer count. The first phrase counts as layer one. After the fifth, you can solo freely.
+4. **Start over.** Tap **C#1** to clear all layers and begin a fresh take. This key works because the last rule re-enters the same section. **Restart rules** also clears the loop. **Panic** stops the engine.
+
+### Keep an offbeat entrance
+
+Remove `from start` to keep the position where you came in. For example, a part you begin on beat three of a four-beat loop will return on beat three. This is the **Loop pedal** section in the Looper ruleset.
+
+```text
+when phrase ends on C1:
+  overdub phrase up to 5 layers velocity *0.65
+```
+
+### Hands-free capture
+
+To close each take with a pause, use this rule on its own or select **Hands free** in the Looper ruleset.
+
+```text
+when phrase ends after 600ms:
+  overdub phrase up to 5 layers from start velocity *0.65
+```
+
+Playback starts after 600 ms without a new attack. The first cycle runs from the first attack through the last release. A note still held at capture ends at that cutoff. Use the C1 version for exact rests or longer holds.
+
+### Layer settings and timing
+
+Each `overdub phrase` line has its own loop and belongs directly under a phrase-ending trigger. Change `5` to set the layer limit. The default is five. The optional `velocity *0.65` scales playback to 65% of recorded MIDI velocity. Later takes contribute at most one cycle from their first note. Longer takes are trimmed.
+
+The looper schedules hardware MIDI against a single clock. Late callbacks do not shift subsequent cycles. Keep the tab active while performing. Device latency and browser interruptions can still affect individual attacks.
+
 ---
 
 # 10. Named sequences
@@ -487,9 +542,14 @@ Sequences are useful when a behaviour is composed in advance but should remain t
 when note F4:
   play midi "gesture.mid"
 
+when note F5:
+  play midi "gesture.mid" after 5s
+
 when note G4:
   play sound "resonance.wav"
 ```
+
+F4 starts the file immediately. F5 starts it five seconds later. You can also use milliseconds, as in `after 250ms`. The delay adds to any earlier `wait` and only affects this file. Restarting, changing section or pressing **Panic** cancels a pending start.
 
 Files can be dropped onto PianoRules and stored locally in the browser.
 Reference them by their exact filename, including capitalization, such as
@@ -766,6 +826,7 @@ when chord played:
 when chord played notes 3..6 within 170ms:
 when phrase ends:
 when phrase ends after 900ms:
+when phrase ends on C1:
 
 while note C4 down:
 while note C4 down every 180ms:
@@ -815,6 +876,8 @@ play remembered melody backwards
 play remembered melody transpose +12
 play remembered melody backwards transpose +12 velocity *0.5 timing *1.2
 loop remembered melody every 4s
+overdub phrase
+overdub phrase up to 5 layers from start velocity *0.65
 ```
 
 ## Other actions
@@ -822,6 +885,7 @@ loop remembered melody every 4s
 ```text
 play sequence answer
 play midi "gesture.mid"
+play midi "gesture.mid" after 5s
 play sound "resonance.wav"
 go to section Echoes
 wait 300ms

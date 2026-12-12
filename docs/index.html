@@ -92,8 +92,14 @@ density, or rhythm.</p>
 <p>A phrase ends when no new note has arrived for the specified amount
 of time. The notes since the previous phrase ending are provided to the
 rule as one captured phrase.</p>
-<p>This is intentionally simple: phrase segmentation is based on
-silence, so the performer can shape the segmentation through timing.</p>
+<p>To choose the ending yourself, use a closing key.</p>
+<pre class="text"><code>when phrase ends on C1:
+  remember phrase as melody</code></pre>
+<p>Each tap of C1 closes the phrase without recording C1 in it. Empty
+takes are ignored. Other rules can still respond to that key. Choose any
+note name or MIDI number.</p>
+<p>To keep earlier takes playing as you add new ones, try the <a
+href="#five-layer-loop-machine">five-layer loop machine</a>.</p>
 <hr />
 <h1 id="state-triggers-while">3. State triggers: <code>while</code></h1>
 <p><code>when</code> describes an event. <code>while</code> describes a
@@ -303,6 +309,62 @@ material: replay, retrograde and looping</h1>
 or the section changes.</p>
 <p>If <code>every ...</code> is omitted, PianoRules begins the next
 repetition after the remembered material has finished.</p>
+<h2 id="overdub-phrases">Overdub phrases</h2>
+<h3 id="five-layer-loop-machine">Five-layer loop machine</h3>
+<p>Paste this section into an empty editor and press <strong>Apply
+changes</strong> or <strong>⌘/Ctrl+Enter</strong>. In the <a
+href="../?ruleset=Looper">Looper ruleset</a>, choose <strong>Start
+together</strong> for the same behaviour.</p>
+<pre class="text"><code>section Loop Machine:
+  when phrase ends on C1:
+    overdub phrase up to 5 layers from start velocity *0.65
+
+  when note C#1:
+    go to section Loop Machine</code></pre>
+<ol type="1">
+<li><strong>Set the length.</strong> Play the first phrase. Tap
+<strong>C1</strong> exactly where its first note should repeat. Playback
+starts immediately. Any rest before C1 is part of the loop. C1 itself
+stays out of the recording.</li>
+<li><strong>Add a layer.</strong> Play over the loop and tap
+<strong>C1</strong> again. With <code>from start</code>, the first note
+of the new take falls on the next downbeat of the loop. The rest of the
+take keeps its own rhythm.</li>
+<li><strong>Build up to five layers.</strong> The memory display shows
+the loop length and layer count. The first phrase counts as layer one.
+After the fifth, you can solo freely.</li>
+<li><strong>Start over.</strong> Tap <strong>C#1</strong> to clear all
+layers and begin a fresh take. This key works because the last rule
+re-enters the same section. <strong>Restart rules</strong> also clears
+the loop. <strong>Panic</strong> stops the engine.</li>
+</ol>
+<h3 id="keep-an-offbeat-entrance">Keep an offbeat entrance</h3>
+<p>Remove <code>from start</code> to keep the position where you came
+in. For example, a part you begin on beat three of a four-beat loop will
+return on beat three. This is the <strong>Loop pedal</strong> section in
+the Looper ruleset.</p>
+<pre class="text"><code>when phrase ends on C1:
+  overdub phrase up to 5 layers velocity *0.65</code></pre>
+<h3 id="hands-free-capture">Hands-free capture</h3>
+<p>To close each take with a pause, use this rule on its own or select
+<strong>Hands free</strong> in the Looper ruleset.</p>
+<pre class="text"><code>when phrase ends after 600ms:
+  overdub phrase up to 5 layers from start velocity *0.65</code></pre>
+<p>Playback starts after 600 ms without a new attack. The first cycle
+runs from the first attack through the last release. A note still held
+at capture ends at that cutoff. Use the C1 version for exact rests or
+longer holds.</p>
+<h3 id="layer-settings-and-timing">Layer settings and timing</h3>
+<p>Each <code>overdub phrase</code> line has its own loop and belongs
+directly under a phrase-ending trigger. Change <code>5</code> to set the
+layer limit. The default is five. The optional
+<code>velocity *0.65</code> scales playback to 65% of recorded MIDI
+velocity. Later takes contribute at most one cycle from their first
+note. Longer takes are trimmed.</p>
+<p>The looper schedules hardware MIDI against a single clock. Late
+callbacks do not shift subsequent cycles. Keep the tab active while
+performing. Device latency and browser interruptions can still affect
+individual attacks.</p>
 <hr />
 <h1 id="named-sequences">10. Named sequences</h1>
 <p>Sequences are reusable blocks of actions:</p>
@@ -323,8 +385,16 @@ should remain triggerable from several places.</p>
 <pre class="text"><code>when note F4:
   play midi &quot;gesture.mid&quot;
 
+when note F5:
+  play midi &quot;gesture.mid&quot; after 5s
+
 when note G4:
   play sound &quot;resonance.wav&quot;</code></pre>
+<p>F4 starts the file immediately. F5 starts it five seconds later. You
+can also use milliseconds, as in <code>after 250ms</code>. The delay
+adds to any earlier <code>wait</code> and only affects this file.
+Restarting, changing section or pressing <strong>Panic</strong> cancels
+a pending start.</p>
 <p>Files can be dropped onto PianoRules and stored locally in the
 browser.</p>
 <p>Reference them by their exact filename, including capitalization, such as
@@ -542,6 +612,7 @@ when chord played:
 when chord played notes 3..6 within 170ms:
 when phrase ends:
 when phrase ends after 900ms:
+when phrase ends on C1:
 
 while note C4 down:
 while note C4 down every 180ms:
@@ -578,10 +649,13 @@ play remembered melody
 play remembered melody backwards
 play remembered melody transpose +12
 play remembered melody backwards transpose +12 velocity *0.5 timing *1.2
-loop remembered melody every 4s</code></pre>
+loop remembered melody every 4s
+overdub phrase
+overdub phrase up to 5 layers from start velocity *0.65</code></pre>
 <h2 id="other-actions">Other actions</h2>
 <pre class="text"><code>play sequence answer
 play midi &quot;gesture.mid&quot;
+play midi &quot;gesture.mid&quot; after 5s
 play sound &quot;resonance.wav&quot;
 go to section Echoes
 wait 300ms

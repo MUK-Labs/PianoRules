@@ -65,6 +65,23 @@ Or loop a captured phrase:
 loop remembered melody every 4s velocity *0.5
 ```
 
+## Five-layer looper
+
+Open `?ruleset=Looper` and select **Start together**, or paste this section into an empty editor and press **Apply changes**.
+
+```text
+section Loop Machine:
+  when phrase ends on C1:
+    overdub phrase up to 5 layers from start velocity *0.65
+
+  when note C#1:
+    go to section Loop Machine
+```
+
+Tap **C1** where your first phrase should repeat. Tap **C1** after each new part to add it on the next downbeat. After five layers you can solo freely. Tap **C#1** to clear all layers and start over. Remove `from start` to preserve offbeat entrances.
+
+The [Looper score](Library/Looper/Looper.rules) also offers hands-free capture. See the [overdubbing guide](docs/README.md#overdub-phrases) for timing and reset controls.
+
 ## Sections
 
 ```text
@@ -116,6 +133,8 @@ resolves to the corresponding `assets/` folder beside the ruleset. Referenced re
 Drop `.mid`, `.wav`, `.mp3`, `.m4a`, `.ogg`, etc. onto the bottom bar. They are stored in IndexedDB on that browser/device and can be referenced by filename.
 
 A local file takes priority over a remote asset with the same exact reference name, including in shared Library rulesets. For example, after dropping `Chopin.mid`, use `play midi "Chopin.mid"`. The file stays in your browser; it is not uploaded to GitHub. If rules stopped because that asset was missing, click **Retry assets & run** after dropping it.
+
+Use `play midi "Chopin.mid" after 5s` to delay just that file by five seconds. Other actions in the same rule keep their original timing.
 
 ## Deploy on GitHub Pages
 
